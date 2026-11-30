@@ -3,7 +3,7 @@ import * as H from '../common.js';
 const { P } = H;
 
 export default {
-  id: 'totaler-krieg', title: 'Totaler Krieg', seed: 16, duration: 7, rev: 4,
+  id: 'totaler-krieg', title: 'Totaler Krieg', seed: 16, duration: 7, rev: 5,
   script: 'Wenig später ruft die NS-Regierung den „totalen Krieg“ aus.',
   caption: { title: '„Totaler Krieg“', sub: 'Februar 1943' },
   params: {
@@ -77,10 +77,13 @@ export default {
     const lip = H.box(1.62, .05, .04, '#2a221d'); lip.position.set(0, SH + 1.12, -7.47); scene.add(lip);
     const drape = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .82), new THREE.MeshBasicMaterial({ map: flagTex(256, 176, 88), color: '#a8a8a8' })   /* unbeleuchtet: strahlt im Verfolgerlicht nicht aus */);
     drape.position.set(0, SH + .64, -7.49); scene.add(drape);
-    const speaker = H.figure({ color: '#1c1d22', head: P.skin, glow: p.speakerGlow ? H.ROLE.axis : null, strength: 1.25, scale: 1.25, model: 'suit', pose: 'Rallying_The_Crowd_To_Make_Them_Cheer', loopPose: true }); speaker.position.set(0, SH, -8.7); speaker.rotation.y = -Math.PI / 2; scene.add(speaker);
+    const speaker = H.figure({ color: '#1c1d22', head: P.skin, glow: p.speakerGlow ? H.ROLE.axis : null, strength: 1.25, scale: 1.25, model: 'suit', pose: 'Rallying_The_Crowd_To_Make_Them_Cheer', loopPose: true }); speaker.position.set(0, SH, -9.1); speaker.rotation.y = -Math.PI / 2; scene.add(speaker);   // die Jubelpose lehnt sich 0,45 m nach vorn: so bleibt der Körper hinter dem Pult
     // eigener Verfolgerscheinwerfer auf den Redner, damit er sich klar von Fahnen und Wand abhebt
-    const follow = new THREE.SpotLight('#fff1d8', 260, 30, .16, .45, 1.2); follow.position.set(0, 12, 2); follow.target.position.set(0, SH + 1.4, -8.7); follow.castShadow = false; scene.add(follow, follow.target);
+    const follow = new THREE.SpotLight('#fff1d8', 260, 30, .16, .45, 1.2); follow.position.set(0, 12, 2); follow.target.position.set(0, SH + 1.4, -9.1); follow.castShadow = false; scene.add(follow, follow.target);
     const armL = speaker.userData.armL, armR = speaker.userData.armR;
+    // Die Jubel-Animation macht Schritte (Hüfte wandert bis ins Pult und zur Seite): Hüfte in X/Z fest hinter dem Pult halten
+    const RALLY = 'Rallying_The_Crowd_To_Make_Them_Cheer', hipAnchor = new THREE.Vector3(0, 0, -8.95), hv = new THREE.Vector3();
+    let sHips = null; speaker.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) sHips = o; });
     for (const x of [-.5, .5]) { const st = H.cyl(.02, .02, 1.1, P.black, 6); st.position.set(x, SH + 1.45, -7.6); scene.add(st); const mic = H.cyl(.05, .04, .18, P.black, 8); mic.position.set(x, SH + 2.0, -7.6); scene.add(mic); }
     // Scheinwerfer von den Galerien auf den Redner, sichtbare Lichtkegel
     for (const x of [-9, 9]) {
@@ -119,7 +122,7 @@ export default {
     const officials = [];
     for (const sx of [-1, 1]) for (let row = 0; row < 2; row++) for (let k = 0; k < 4; k++) {
       const x = sx * (2.3 + k * 1.15 + row * .55), z = -10.0 - row * 1.15;
-      const ch = H.chair('#2e2420', '#4a1f1b'); ch.position.set(x, SH, z - .15); scene.add(ch);
+      const ch = H.chair('#2e2420', '#4a1f1b'); ch.position.set(x, SH, z - .36); scene.add(ch);   // Hüfte liegt bei Clap_While_Seated 0,4 m hinter dem Ursprung: Sitzfläche darunter
       const f = H.figure({ color: (k + row) % 2 ? '#4d5046' : '#5e513d', glow: null, model: (k + row) % 3 ? 'soldier' : 'suit', pose: 'Clap_While_Seated', seed: 200 + k * 7 + row * 3 + (sx > 0 ? 50 : 0) });
       f.position.set(x, SH, z); f.rotation.y = -Math.PI / 2; scene.add(f);
       officials.push({ f, ph: r() * 3, delay: .3 + r() * .6 });
@@ -167,6 +170,11 @@ export default {
         const g = Math.sin(t * 5) * .3;
         armL.rotation.z = -1.3 + g; armR.rotation.z = 1.0 - g * .6 + Math.sin(t * 3.1) * .3;
         speaker.position.y = 2.6 + Math.abs(Math.sin(t * 5)) * .03;
+        if (sHips) {
+          const u = speaker.userData; u.pose(RALLY, t * (u.speed || 1) + (u.offset || 0));
+          speaker.updateMatrixWorld(true); sHips.getWorldPosition(hv); hv.x = hipAnchor.x; hv.z = hipAnchor.z;
+          sHips.parent.worldToLocal(hv); sHips.position.copy(hv);
+        }
         for (const o of officials) o.f.userData.pose('Clap_While_Seated', Math.max(0, t - (p.tRaise + o.delay)) + (t > p.tRaise + o.delay ? o.ph : 0));
         for (const c of gallery) {
           const up = H.span(t, p.tRaise + c.delay, p.tRaise + c.delay + .6);

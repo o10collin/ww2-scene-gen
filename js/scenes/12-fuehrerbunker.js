@@ -76,15 +76,15 @@ export default {
     const sideR = sideL.clone(); sideR.position.x = 6; scene.add(sideR);
     const door = H.box(1.4, 2.6, .15, '#4a3a2e'); door.position.set(2.5, -8.1, -5.8); scene.add(door);
     const frame = H.box(1.7, 2.9, .1, '#3a2e24'); frame.position.set(2.5, -8.05, -5.88); scene.add(frame);
-    const sofa = H.box(2.2, .5, .95, '#5a3d3d'); sofa.position.set(-2.5, -9.2, -5.25); scene.add(sofa);
+    const sofa = H.box(2.2, .5, .8, '#5a3d3d'); sofa.position.set(-2.5, -9.2, -5.32);   // Sitz nicht zu tief: die Füße der Sitzpose stehen 8 cm hinter den Knien scene.add(sofa);
     const sofaBack = H.box(2.2, .85, .25, '#5a3d3d'); sofaBack.position.set(-2.5, -8.6, -5.72); scene.add(sofaBack);
-    for (const x of [-3.65, -1.35]) { const arm = H.box(.22, .7, .95, '#4e3434'); arm.position.set(x, -9.05, -5.25); scene.add(arm); }
+    for (const x of [-3.65, -1.35]) { const arm = H.box(.22, .7, .8, '#4e3434'); arm.position.set(x, -9.05, -5.32); scene.add(arm); }
 
     // ---------- Hitler auf dem Sofa (Darstellung ohne Verletzungen): sitzt, hebt die Pistole an die rechte Schläfe,
     // Schuss = Mündungsblitz und Licht, sackt zur Seite, die Pistole fällt zu Boden ----------
     const POSE = 'Male_Talking_While_Seated', POSE_T = 1.2;
     const hitler = H.figure({ color: '#2a2b30', head: P.skin, glow: H.ROLE.axis, strength: 1.35, model: 'suit', seed: 2, pose: POSE });
-    hitler.position.set(-2.5, -9.45, -5.22); hitler.rotation.y = -Math.PI / 2; scene.add(hitler);
+    hitler.position.set(-2.5, -9.45, -5.12); hitler.rotation.y = -Math.PI / 2; scene.add(hitler);
     const bone = {}; hitler.traverse(o => { if (o.isBone) bone[o.name.replace(/^mixamorig\d*:?/, '')] = o; });
     const pistol = new THREE.Group();
     { const m = new THREE.MeshLambertMaterial({ color: '#1a1b1e' }); const slide = new THREE.Mesh(new THREE.BoxGeometry(.035, .045, .17), m); slide.position.z = .05; const grip = new THREE.Mesh(new THREE.BoxGeometry(.03, .1, .045), m); grip.position.set(0, -.06, -.01); grip.rotation.x = .25; pistol.add(slide, grip); }
@@ -112,8 +112,13 @@ export default {
       b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(nq)); b.updateMatrixWorld(true);
     };
     const pistolFloor = new THREE.Vector3(-2.95, -9.43, -4.5);
+    // Die Sitzhaltung steht auf einem festen Zeitpunkt; der Animationsmixer schreibt unveränderte Werte nicht neu in die Knochen.
+    // Ohne Zurücksetzen würden sich die Drehungen unten (Zusammensacken, Arm-IK) von Bild zu Bild aufaddieren und die Figur verdrehen.
+    let restQ = null;
     const animateHitler = (t, p) => {
       hitler.userData.pose(POSE, POSE_T);                                                    // ruhige Sitzhaltung
+      if (!restQ) { restQ = []; hitler.traverse(o => { if (o.isBone) restQ.push([o, o.quaternion.clone(), o.position.clone()]); }); }
+      else for (const [b, q, v] of restQ) { b.quaternion.copy(q); b.position.copy(v); }
       hitler.updateMatrixWorld(true);
       const shot = t - p.tShot, slump = H.easeOut(H.span(shot, .02, .55));
       // Oberkörper sackt nach dem Schuss zur linken Seite und nach vorn, Kopf hängt
